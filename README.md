@@ -2,12 +2,14 @@
 
 **English** · [Italiano](docs/README.it.md)
 
-GNOME Shell extension that shows your **Claude subscription usage** and your **Claude Code** activity in the top bar.
 <div align="center">
+
+GNOME Shell extension that shows your **Claude subscription usage** and your **Claude Code** activity in the top bar.
   
 ![Clawd animations: sleeping, getting the laptop out, working, celebrating](preview/clawd.gif)
 
 </div>
+
 > **Requires a paid Claude subscription (Pro or Max)** signed in through Claude Code.
 > Without a subscription (free account, API key only, or Claude Code never signed in) the extension
 > cannot read any usage data and stays in an error state (yellow message in the menu).
