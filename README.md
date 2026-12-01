@@ -1,8 +1,8 @@
 # Claude Meter
 
-**English** · [Italiano](docs/README.it.md)
-
 <div align="center">
+
+**English** · [Italiano](docs/README.it.md)
 
 GNOME Shell extension that shows your **Claude subscription usage** and your **Claude Code** activity in the top bar.
   
