@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # Builds preview/clawd.gif (shown in the README) from the spritesheets in clawd-animation/:
-# idle x2 -> laptop_out -> work x2 -> success (its `seconds`), looping, 8x on the dark top-bar colour.
+# idle x2 -> laptop_out -> work -> question x2 -> work -> success (its `seconds`), looping, 8x on the
+# dark top-bar colour.
 # Dev-only (needs Pillow), not packaged. Usage: python3 tools/make-preview-gif.py
 import json, os
 from PIL import Image
@@ -24,8 +25,9 @@ def frames(name):
     return out
 st = m['states']
 idle, start, work, done = frames(st['sleep']), frames(st['start']), frames(st['work'][0]), frames(st['done'])
+wait = frames(st['wait'])
 done = (done * 10)[:round(m['animations'][st['done']]['seconds'] * fps)]
-seq = idle * 2 + start + work * 2 + done
+seq = idle * 2 + start + work + wait * 2 + work + done
 os.makedirs(os.path.join(root, 'preview'), exist_ok=True)
 out = os.path.join(root, 'preview', 'clawd.gif')
 seq[0].save(out, save_all=True, append_images=seq[1:], duration=round(1000 / fps), loop=0, optimize=True, disposal=1)

@@ -30,7 +30,7 @@ Monitors Claude usage from the GNOME top bar. Requires a paid Claude subscriptio
 | `lib/dataManager.js`, `schemas/org.gnome.shell.extensions.claude-meter.gschema.xml`, `prefs.js`, `prefs/*.js`, `tests/test-data.js`, `lib/sessionStore.js`, `tests/test-session-store.js` | Data/Settings |
 
 ## Crab sprites
-Animations come from PNG spritesheets in `clawd-animation/` (committed but dev-only: not packaged by `build.sh`; old versions live in git history, no `old/` subfolders) + manifest `animations.json` (fps, `pixel`, `maxHeight` px, loop, seconds, state mapping). The build script is a CLI (`check`, `install` default, `list`, `preview`, `add`, `remove`, `set-state`): it prints the height limit (floor(maxHeight/pixel) rows, today 26 px = 13 rows), a per-animation report, and refuses to write anything if an animation is too tall. `gjs -m tools/build-animations.js` (run manually by the developer when animations change, NOT by `build.sh`) crops them to a common grid, builds one palette and writes the committed `lib/sprites.js` (`FPS`, `PIXEL`, `MAX_HEIGHT`, `SPRITE_HEIGHT`, `GRID_W`, `GRID_H`, `PALETTE`, `STATES`, `ANIMATIONS`); `lib/crabs.js` compiles it into per-colour layers and runs the per-session state machine (`CrabRow`). Requirements: 16×16 frames in horizontal strips, same size for every sheet, content within 13 rows (rows 2..14), ≤ 62 colours. Update flow: edit PNGs (any pixel-art editor, no generator script) → `check` → `install` → `gjs -m tests/test-crabs.js` → commit sheets + manifest + `lib/sprites.js`. Format and full guide: `docs/SPRITES.md` (English) and `docs/SPRITES.it.md` (Italian), keep both in sync with the tool (whose output is in English). `preview/clawd.gif` (README) shows the four animations in sequence; regenerate it with `python3 tools/make-preview-gif.py` (Pillow, dev-only) when the sheets change.
+Animations come from PNG spritesheets in `clawd-animation/` (committed but dev-only: not packaged by `build.sh`; old versions live in git history, no `old/` subfolders) + manifest `animations.json` (fps, `pixel`, `maxHeight` px, loop, seconds, state mapping). The build script is a CLI (`check`, `install` default, `list`, `preview`, `add`, `remove`, `set-state`): it prints the height limit (floor(maxHeight/pixel) rows, today 26 px = 13 rows), a per-animation report, and refuses to write anything if an animation is too tall. `gjs -m tools/build-animations.js` (run manually by the developer when animations change, NOT by `build.sh`) crops them to a common grid, builds one palette and writes the committed `lib/sprites.js` (`FPS`, `PIXEL`, `MAX_HEIGHT`, `SPRITE_HEIGHT`, `GRID_W`, `GRID_H`, `PALETTE`, `STATES`, `ANIMATIONS`); `lib/crabs.js` compiles it into per-colour layers and runs the per-session state machine (`CrabRow`). Requirements: 16×16 frames in horizontal strips, same size for every sheet, content within 13 rows (rows 2..14), ≤ 62 colours. Update flow: edit PNGs (any pixel-art editor, no generator script) → `check` → `install` → `gjs -m tests/test-crabs.js` → commit sheets + manifest + `lib/sprites.js`. Format and full guide: `docs/SPRITES.md` (English) and `docs/SPRITES.it.md` (Italian), keep both in sync with the tool (whose output is in English). `preview/clawd.gif` (README) shows the five animations in sequence; regenerate it with `python3 tools/make-preview-gif.py` (Pillow, dev-only) when the sheets change.
 
 ## Interface contracts (do not change signatures)
 
@@ -140,7 +140,7 @@ export const ClaudeMeterIndicator = GObject.registerClass({
     setTokens(today /*{input,output,total}|null*/, error /*string|null*/)
     setHistory(history /*getHistory() result*/)
     setPlanRetryAt(date /*Date|null*/)  // next plan attempt after a 429
-    setSessions(sessions /*[{id, busy, startedAt}]*/)  // open Claude Code sessions → crabs
+    setSessions(sessions /*[{id, busy, waiting, startedAt}]*/)  // open Claude Code sessions → crabs
     destroy()
 });
 // Composition root; pieces in lib/ui/: drawing.js (Cairo helpers), rings.js, bars.js, chart.js (WeekChart),
@@ -152,8 +152,10 @@ export const ClaudeMeterIndicator = GObject.registerClass({
 // Crabs = first `crab-max` sessions (if `crabs-enabled`), the rest counted in "+N"; widths from the pure
 // `panelWidths()` in lib/crabs.js (shared with prefs). Sprites from lib/sprites.js (generated), original
 // colours, bottom-aligned. Per crab: sleep (idle loop) → busy: start (laptop_out, once) → work (random
-// among STATES.work, fixed per session) → idle: done (success, `seconds`) → sleep. Transitions always
-// complete; new crabs start directly in sleep/work. No session crab and no "+N": `panel-empty` 'crab' =
+// among STATES.work, fixed per session) → idle: done (success, `seconds`) → sleep. Waiting for the user
+// (permission prompt / question): wait (question loop), entered from work or after start, and back to
+// work directly; wait → idle = done. Transitions always complete; new crabs start directly in
+// sleep/work/wait. No session crab and no "+N": `panel-empty` 'crab' =
 // one sleeping placeholder crab (PLACEHOLDER_ID), adopted by the first session that opens and taken
 // back by slot 0 when the last one closes; 'icon' (or crabs-enabled false) = the icon. 8 fps timer only while animating.
 // Panel space: the button measures its theme content box (allocation − borders, 26 px on stock GNOME 50)
@@ -182,10 +184,10 @@ export const ClaudeMeterIndicator = GObject.registerClass({
 ```js
 export class SessionMonitor {
     constructor(sessionsDir = ~/.claude/sessions, procDir = '/proc')
-    async scan(cancellable = null) // -> Promise<[{ id, busy, startedAt }]>, oldest first
+    async scan(cancellable = null) // -> Promise<[{ id, busy, waiting, startedAt }]>, oldest first
 }
 ```
-Claude Code writes `~/.claude/sessions/<pid>.json` with `kind` ('interactive'|'bg'), `status` ('idle'|'busy'), `procStart` (= field 22 of /proc/<pid>/stat). Only interactive sessions whose pid is alive with the same start time count. extension.js watches the directory (FileMonitor, 250 ms debounce) + polls every 5 s; nothing runs when `crabs-enabled` is false.
+Claude Code writes `~/.claude/sessions/<pid>.json` with `kind` ('interactive'|'bg'), `status` ('idle'|'busy'|'waiting': blocked on a permission prompt, question dialog or elicitation; `waitingFor` says which, not used), `procStart` (= field 22 of /proc/<pid>/stat). Only interactive sessions whose pid is alive with the same start time count. Two files with the same session id are merged with Claude Code's priority busy > waiting > idle (`waiting` is never true together with `busy`). No transcript heuristics (e.g. a reply ending in '?'): a question asked in plain text is just idle. extension.js watches the directory (FileMonitor, 250 ms debounce) + polls every 5 s; nothing runs when `crabs-enabled` is false.
 
 ### Settings keys (gschema)
 - `refresh-interval` (u, default 60, range 30..3600) seconds

@@ -36,7 +36,7 @@ const steps = (row, n) => { for (let i = 0; i < n; i++) row.step(); };
 function testCompile() {
     check('griglia 16x13, sprite 26 px', GRID_W === 16 && GRID_H === 13 && COMPILED_GRID.width === 16 &&
         COMPILED_GRID.height === 13 && SPRITE_HEIGHT === 26 && GRID_H * PIXEL === SPRITE_HEIGHT && SPRITE_H === 26);
-    for (const name of [STATES.sleep, STATES.start, STATES.done, ...works])
+    for (const name of [STATES.sleep, STATES.start, STATES.wait, STATES.done, ...works])
         check(`animazione '${name}' compilata`, Boolean(COMPILED_ANIMATIONS[name]?.frames.length));
     const f = COMPILED_ANIMATIONS[STATES.sleep].frames[0];
     check('layer con rgba 0..1 e pixel',
@@ -45,7 +45,7 @@ function testCompile() {
     check('FPS = 8', FPS === 8);
 
     const pal = {X: [255, 0, 0, 255], Y: [0, 0, 255, 128]};
-    const st = {sleep: 'a', start: 'a', work: ['a'], done: 'a'};
+    const st = {sleep: 'a', start: 'a', work: ['a'], wait: 'a', done: 'a'};
     const ok = {a: {loop: true, seconds: null, frames: [['X.', '.Y']]}};
     const c = compileAnimations(ok, pal, st);
     check('compile minimo: 2 layer', c.animations.a.frames[0].layers.length === 2 && c.width === 2 && c.height === 2);
@@ -53,6 +53,7 @@ function testCompile() {
     check('errore carattere sconosciuto', throws(() =>
         compileAnimations({a: {loop: true, frames: [['X?', '..']]}}, pal, st), /sconosciuto '\?'.*'a' frame 0 riga 0/));
     check('errore stato mancante', throws(() => compileAnimations(ok, pal, {...st, done: 'zzz'}), /'zzz' mancante/));
+    check('errore wait mancante', throws(() => compileAnimations(ok, pal, {...st, wait: undefined}), /mancante/));
     check('errore riga di lunghezza errata', throws(() =>
         compileAnimations({a: {loop: true, frames: [['XX', '.']]}}, pal, st), /riga 1/));
     check('errore frame vuoti', throws(() => compileAnimations({a: {loop: true, frames: []}}, pal, st), /non ha frame/));
@@ -116,6 +117,52 @@ function testMachine() {
     l.sync([{id: 'a', busy: true}]);
     l.sync([{id: 'a', busy: false}]);
     check('work -> done subito', stateOf(l) === 'done');
+}
+
+function testWait() {
+    const W = {id: 'a', busy: false, waiting: true};
+    const B = {id: 'a', busy: true};
+    const I = {id: 'a', busy: false};
+    const startLen = lenOf(STATES.start);
+    const doneLen = Math.round((COMPILED_ANIMATIONS[STATES.done].seconds ?? lenOf(STATES.done) / FPS) * FPS);
+
+    const n = new CrabRow(() => 0);
+    n.sync([W, {id: 'b', busy: true, waiting: true}]);
+    check('nuovo waiting parte in wait', stateOf(n) === 'wait' && nameOf(n) === STATES.wait);
+    check('busy vince su waiting', stateOf(n, 'b') === 'work');
+    check('wait è un loop animato', COMPILED_ANIMATIONS[STATES.wait].loop && n.animating);
+
+    const r = new CrabRow(() => 0);
+    r.sync([B]);
+    const workName = nameOf(r);
+    r.sync([W]);
+    check('work -> wait subito', stateOf(r) === 'wait');
+    steps(r, 20);
+    check('wait resta in loop', stateOf(r) === 'wait');
+    r.sync([B]);
+    check('wait -> work subito (stesso work)', stateOf(r) === 'work' && nameOf(r) === workName);
+    r.sync([W]);
+    r.sync([I]);
+    check('wait -> idle: done', stateOf(r) === 'done');
+    steps(r, doneLen);
+    check('poi sleep', stateOf(r) === 'sleep');
+
+    r.sync([W]);
+    check('sleep -> waiting: start', stateOf(r) === 'start');
+    steps(r, startLen);
+    check('fine start con waiting -> wait', stateOf(r) === 'wait');
+
+    r.sync([I]);
+    r.sync([W]);
+    check('flip durante done: done continua', stateOf(r) === 'done');
+    steps(r, doneLen);
+    check('fine done con waiting -> start', stateOf(r) === 'start');
+
+    // placeholder release from wait
+    const p = new CrabRow(() => 0);
+    p.sync([W], {placeholder: true});
+    p.sync([], {placeholder: true});
+    check('rilascio da wait: done', stateOf(p, PLACEHOLDER_ID) === 'done');
 }
 
 function testWorkChoice() {
@@ -193,7 +240,7 @@ function testStepAndAnimating() {
     }
     // a work animation with a single frame would not change; emulate with a static source
     const pal = {X: [1, 2, 3, 255]};
-    const st = {sleep: 'a', start: 'b', work: ['a'], done: 'a'};
+    const st = {sleep: 'a', start: 'b', work: ['a'], wait: 'a', done: 'a'};
     const anims = compileAnimations({
         a: {loop: true, seconds: 1, frames: [['X']]},
         b: {loop: false, seconds: null, frames: [['X'], ['X']]},
@@ -271,6 +318,7 @@ function testPlaceholder() {
 try {
     testCompile();
     testMachine();
+    testWait();
     testWorkChoice();
     testSlots();
     testStepAndAnimating();

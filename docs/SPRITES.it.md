@@ -32,7 +32,7 @@ pixel art; non c'è uno script generatore. Le versioni vecchie non si tengono in
 non modificato) se anche una sola regola non è rispettata: file presente, larghezza dello sheet
 multipla del frame, dimensioni uguali per tutti gli sheet, nessuna animazione del tutto trasparente,
 nessun frame oltre le 13 righe (il report indica righe e frame che sforano), palette ≤ 62 colori,
-stati tutti assegnati ad animazioni esistenti (`start` non in loop, `sleep`/`work`/`done` in loop),
+stati tutti assegnati ad animazioni esistenti (`start` non in loop, `sleep`/`work`/`wait`/`done` in loop),
 `seconds` solo con `loop: true` e > 0.
 
 **Comandi**
@@ -95,7 +95,7 @@ lib/ui/crabArea.js disegna ogni pixel dello sprite come un quadrato di PIXEL × 
     "success":    {"file": "success.png",    "loop": true, "seconds": 2},
     "work":       {"file": "work.png",       "loop": true}
   },
-  "states": {"sleep": "idle", "start": "laptop_out", "work": ["work"], "done": "success"}
+  "states": {"sleep": "idle", "start": "laptop_out", "work": ["work"], "wait": "question", "done": "success"}
 }
 ```
 
@@ -116,7 +116,8 @@ lib/ui/crabArea.js disegna ogni pixel dello sprite come un quadrato di PIXEL × 
 | `sleep` | sessione aperta ma ferma (loop) |
 | `start` | passaggio ferma → al lavoro: eseguita una volta, poi `work` |
 | `work` | sessione al lavoro (loop). Lista: ogni sessione ne sceglie una a caso alla creazione e la tiene |
-| `done` | passaggio al lavoro → ferma: per `seconds`, poi `sleep` |
+| `wait` | sessione in attesa dell'utente: richiesta di permesso o domanda (`status: "waiting"` di Claude Code), loop. Passa direttamente da e verso `work`; il foglio di serie è la posa di lavoro con un `?` che sale e scende |
+| `done` | passaggio al lavoro/in attesa → ferma: per `seconds`, poi `sleep` |
 
 Senza sessioni aperte e con la preferenza "Senza sessioni aperte" = "Clawd che dorme"
 (`panel-empty` = `crab`), resta un Clawd in `sleep` accanto agli anelli: alla prima sessione aperta
@@ -125,8 +126,9 @@ Clawd rimasto torna a fare da segnaposto (`done` e poi `sleep` se stava lavorand
 Con "Icona", oppure con i Clawd disattivati (`crabs-enabled` = false), la barra mostra l'icona.
 
 Le transizioni (`start`, `done`) arrivano sempre alla fine; alla fine si guarda lo stato attuale
-(es. se la sessione è già tornata ferma durante `start`, segue `done`). Il Clawd di una sessione
-appena comparsa (o all'avvio dell'estensione) parte direttamente da `sleep` o `work`.
+(es. se la sessione è già tornata ferma durante `start`, segue `done`; se è in attesa, `wait`). Il
+Clawd di una sessione appena comparsa (o all'avvio dell'estensione) parte direttamente da `sleep`,
+`work` o `wait`.
 
 ## Comandi
 
@@ -141,7 +143,7 @@ Il manifest viene riscritto con JSON a 2 spazi.
 | `preview <nome> [frame]` | mostra i frame nel terminale a colori (trasparente = punti); i frame partono da 0 |
 | `add <png> --name N (--loop [--seconds S] \| --once) [--frame-width W]` | copia il PNG in `clawd-animation/`, aggiunge la voce, esegue `check` (poi serve `install`) |
 | `remove <nome>` | toglie la voce; rifiutato se usata da uno stato; il PNG resta |
-| `set-state <sleep\|start\|work\|done> <nome[,nome]>` | solo `work` accetta una lista; `start` deve essere non-loop, gli altri loop |
+| `set-state <sleep\|start\|work\|wait\|done> <nome[,nome]>` | solo `work` accetta una lista; `start` deve essere non-loop, gli altri loop |
 | `help` | istruzioni d'uso |
 
 ```bash
