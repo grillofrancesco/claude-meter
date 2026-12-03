@@ -6,7 +6,7 @@
 
 GNOME Shell extension that shows your **Claude subscription usage** and your **Claude Code** activity in the top bar.
   
-![Clawd animations: sleeping, getting the laptop out, working, celebrating](preview/clawd.gif)
+![Clawd animations: sleeping, getting the laptop out, working, waiting for you, celebrating](preview/clawd.gif)
 
 </div>
 
@@ -16,7 +16,7 @@ GNOME Shell extension that shows your **Claude subscription usage** and your **C
 
 ## Features
 
-- **Top bar**: two rings for the 5-hour and weekly plan limits, plus an animated Clawd for each open Claude Code session (sleeping when idle, working while Claude is busy). Extra sessions are counted as "+N".
+- **Top bar**: two rings for the 5-hour and weekly plan limits, plus an animated Clawd for each open Claude Code session (sleeping when idle, working while Claude is busy, with a question mark while it waits for your answer or permission). Extra sessions are counted as "+N".
 - **Menu**:
   - plan usage with bars, time until each reset and age of the data;
   - "Details" page: chart of the last 7 days and today's Claude Code input/output tokens (cache tokens excluded).

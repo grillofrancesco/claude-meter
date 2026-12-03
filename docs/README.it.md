@@ -4,7 +4,7 @@
 
 Estensione GNOME Shell che mostra nella barra superiore l'**utilizzo del tuo abbonamento Claude** e l'attività di **Claude Code**.
 
-![Animazioni dei Clawd: dorme, tira fuori il portatile, lavora, festeggia](../preview/clawd.gif)
+![Animazioni dei Clawd: dorme, tira fuori il portatile, lavora, ti aspetta, festeggia](../preview/clawd.gif)
 
 > **Serve un abbonamento Claude a pagamento (Pro o Max)** con accesso effettuato da Claude Code.
 > Senza abbonamento (account gratuito, solo chiave API, o Claude Code mai autenticato) l'estensione
@@ -12,7 +12,7 @@ Estensione GNOME Shell che mostra nella barra superiore l'**utilizzo del tuo abb
 
 ## Funzionalità
 
-- **Barra superiore**: due anelli per i limiti del piano a 5 ore e settimanale, più un Clawd animato per ogni sessione di Claude Code aperta (dorme quando è inattiva, lavora mentre Claude è occupato). Le sessioni in più sono contate come "+N".
+- **Barra superiore**: due anelli per i limiti del piano a 5 ore e settimanale, più un Clawd animato per ogni sessione di Claude Code aperta (dorme quando è inattiva, lavora mentre Claude è occupato, con un punto interrogativo quando aspetta una tua risposta o un permesso). Le sessioni in più sono contate come "+N".
 - **Menu**:
   - utilizzo del piano con barre, tempo al reset ed età del dato;
   - pagina "Dettagli": grafico degli ultimi 7 giorni e token di input/output di Claude Code di oggi (token di cache esclusi).

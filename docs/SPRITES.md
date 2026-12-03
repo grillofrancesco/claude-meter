@@ -31,7 +31,7 @@ Old versions are not kept in subfolders of `clawd-animation/`: they live in the 
 `lib/sprites.js` untouched) if even one rule fails: file present, sheet width a multiple of the
 frame width, same sizes for every sheet, no fully transparent animation, no frame beyond 13 rows
 (the report lists the rows and the frames that overflow), palette ≤ 62 colours, every state mapped
-to an existing animation (`start` not looping, `sleep`/`work`/`done` looping), `seconds` only with
+to an existing animation (`start` not looping, `sleep`/`work`/`wait`/`done` looping), `seconds` only with
 `loop: true` and > 0.
 
 **Commands**
@@ -94,7 +94,7 @@ lib/ui/crabArea.js paints every sprite pixel as a PIXEL × PIXEL px square (2) w
     "success":    {"file": "success.png",    "loop": true, "seconds": 2},
     "work":       {"file": "work.png",       "loop": true}
   },
-  "states": {"sleep": "idle", "start": "laptop_out", "work": ["work"], "done": "success"}
+  "states": {"sleep": "idle", "start": "laptop_out", "work": ["work"], "wait": "question", "done": "success"}
 }
 ```
 
@@ -115,7 +115,8 @@ lib/ui/crabArea.js paints every sprite pixel as a PIXEL × PIXEL px square (2) w
 | `sleep` | session open but idle (loop) |
 | `start` | idle → busy: played once, then `work` |
 | `work` | session busy (loop). A list: each session picks one at random when created and keeps it |
-| `done` | busy → idle: for `seconds`, then `sleep` |
+| `wait` | session waiting for the user: a permission prompt or a question dialog (Claude Code `status: "waiting"`), loop. Switches straight to and from `work`; the stock sheet is the work pose with a bobbing `?` |
+| `done` | busy/waiting → idle: for `seconds`, then `sleep` |
 
 With no open session and the "With No Open Sessions" preference set to "Sleeping Clawd"
 (`panel-empty` = `crab`), one sleeping Clawd stays next to the rings: the first session that opens
@@ -124,8 +125,9 @@ remaining Clawd goes back to being the placeholder (`done` then `sleep` if it wa
 With "Icon", or with Clawds turned off (`crabs-enabled` = false), the bar shows the icon instead.
 
 Transitions (`start`, `done`) always play to the end; at the end the current state is checked (e.g.
-if the session went idle again during `start`, `done` follows). The Clawd of a session that just
-appeared (or when the extension starts) begins directly in `sleep` or `work`.
+if the session went idle again during `start`, `done` follows; a waiting session goes to `wait`).
+The Clawd of a session that just appeared (or when the extension starts) begins directly in `sleep`,
+`work` or `wait`.
 
 ## Commands
 
@@ -140,7 +142,7 @@ manifest is rewritten as 2-space JSON.
 | `preview <name> [frame]` | shows the frames in the terminal in colour (transparent = dots); frames are numbered from 0 |
 | `add <png> --name N (--loop [--seconds S] \| --once) [--frame-width W]` | copies the PNG into `clawd-animation/`, adds the entry, runs `check` (then `install` is needed) |
 | `remove <name>` | removes the entry; refused if a state uses it; the PNG stays |
-| `set-state <sleep\|start\|work\|done> <name[,name]>` | only `work` takes a list; `start` must be non-looping, the others looping |
+| `set-state <sleep\|start\|work\|wait\|done> <name[,name]>` | only `work` takes a list; `start` must be non-looping, the others looping |
 | `help` | usage |
 
 ```bash

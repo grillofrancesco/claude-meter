@@ -87,7 +87,7 @@ export class SessionsPage {
         this._syncing = false;
         this._selectionMode = false;
         this._selected = new Set();
-        this._escController = null;
+        this._keyController = null;
         this._projectGroups = [];
         this._groups = new Map(); // group -> {sessions, check, hover}
         this._rows = new Map(); // session -> {row, group, projectSessions, check, hover}
@@ -130,7 +130,7 @@ export class SessionsPage {
         this._bar = new Gtk.Box({
             orientation: Gtk.Orientation.HORIZONTAL,
             // Spacing and padding come from the stock .toolbar class (6 px).
-            halign: Gtk.Align.CENTER,
+            halign: Gtk.Align.END,
             valign: Gtk.Align.END,
             margin_bottom: 12,
             margin_start: 12,
@@ -217,7 +217,7 @@ export class SessionsPage {
         this._generation++;
         this._cancellable?.cancel();
         this._cancellable = null;
-        this._removeEscController();
+        this._removeKeyController();
         if (this._visiblePageId) {
             this._window.disconnect(this._visiblePageId);
             this._visiblePageId = 0;
@@ -322,9 +322,9 @@ export class SessionsPage {
         for (const info of this._groups.values())
             this._updateCheckVisibility(info);
         if (on)
-            this._addEscController();
+            this._addKeyController();
         else
-            this._removeEscController();
+            this._removeKeyController();
         this._syncSelectionUi();
     }
 
@@ -338,27 +338,36 @@ export class SessionsPage {
         this._syncSelectionUi();
     }
 
-    // Esc leaves selection mode. The controller exists only while the mode is
-    // on, and lets Esc through while an operation/dialog is in progress.
-    _addEscController() {
-        if (this._escController)
+    // Esc leaves selection mode, Enter acts like the trash button wherever the
+    // focus is (Space still toggles the focused row/checkbox). The controller
+    // exists only while the mode is on, and lets keys through while an
+    // operation/dialog is in progress.
+    _addKeyController() {
+        if (this._keyController)
             return;
         const controller = new Gtk.EventControllerKey({propagation_phase: Gtk.PropagationPhase.CAPTURE});
         controller.connect('key-pressed', (_c, keyval) => {
-            if (keyval !== Gdk.KEY_Escape || this._busy || !this._selectionMode)
+            if (this._busy || !this._selectionMode)
                 return false;
-            this._applySelectionMode(false);
-            return true;
+            if (keyval === Gdk.KEY_Escape) {
+                this._applySelectionMode(false);
+                return true;
+            }
+            if (keyval === Gdk.KEY_Return || keyval === Gdk.KEY_KP_Enter || keyval === Gdk.KEY_ISO_Enter) {
+                this._onTrashSelected();
+                return true;
+            }
+            return false;
         });
         this._window.add_controller(controller);
-        this._escController = controller;
+        this._keyController = controller;
     }
 
-    _removeEscController() {
-        if (!this._escController)
+    _removeKeyController() {
+        if (!this._keyController)
             return;
-        this._window.remove_controller(this._escController);
-        this._escController = null;
+        this._window.remove_controller(this._keyController);
+        this._keyController = null;
     }
 
     // Reflect _selected and the mode on every selection widget.
@@ -615,7 +624,7 @@ export class SessionsPage {
         dialog.add_response('cancel', t('prefs.sessions.dialog.cancel'));
         dialog.add_response('delete', t('prefs.sessions.dialog.delete'));
         dialog.set_response_appearance('delete', Adw.ResponseAppearance.DESTRUCTIVE);
-        dialog.set_default_response('cancel');
+        dialog.set_default_response('delete');
         dialog.set_close_response('cancel');
 
         // choose() presents the dialog: its response buttons exist only from then on.

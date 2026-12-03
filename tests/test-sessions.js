@@ -60,7 +60,10 @@ function testParsers() {
     const s = parseSession({kind: 'interactive', pid: 7, sessionId: 'abc', status: 'busy',
         startedAt: 10, procStart: '55'});
     check('sessione interattiva', s && s.id === 'abc' && s.busy === true && s.procStart === '55');
-    check('idle non busy', parseSession({kind: 'interactive', pid: 7, status: 'idle'}).busy === false);
+    const idle = parseSession({kind: 'interactive', pid: 7, status: 'idle'});
+    check('idle non busy', idle.busy === false && idle.waiting === false);
+    const w = parseSession({kind: 'interactive', pid: 7, status: 'waiting', waitingFor: 'input needed'});
+    check('waiting', w.busy === false && w.waiting === true);
 }
 
 async function testScan(tmp) {
@@ -89,6 +92,23 @@ async function testScan(tmp) {
     check('solo interattive vive', list.map(s => s.id).join(',') === 's1,s2',
         JSON.stringify(list));
     check('stato busy', list[0].busy === true && list[1].busy === false);
+    check('stato waiting', list[0].waiting === false && list[1].waiting === false &&
+        Object.keys(list[0]).sort().join(',') === 'busy,id,startedAt,waiting');
+
+    // Same session id in two files: busy wins over waiting, waiting over idle.
+    write(`${sessions}/6.json`, entry(6, {sessionId: 'dup', status: 'waiting'}));
+    write(`${sessions}/7.json`, entry(7, {sessionId: 'dup'}));
+    write(`${proc}/6/stat`, statLine(6, '60'));
+    write(`${proc}/7/stat`, statLine(7, '70'));
+    list = await monitor.scan();
+    let dup = list.find(s => s.id === 'dup');
+    check('duplicato waiting+idle -> waiting', dup && dup.waiting === true && dup.busy === false);
+    write(`${sessions}/7.json`, entry(7, {sessionId: 'dup', status: 'busy'}));
+    list = await monitor.scan();
+    dup = list.find(s => s.id === 'dup');
+    check('duplicato waiting+busy -> busy', dup && dup.busy === true && dup.waiting === false);
+    Gio.File.new_for_path(`${sessions}/6.json`).delete(null);
+    Gio.File.new_for_path(`${sessions}/7.json`).delete(null);
 
     // File caught mid-write keeps the previous value.
     write(`${sessions}/2.json`, '{"pid": 2, "sess');

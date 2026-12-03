@@ -7,7 +7,7 @@ import GdkPixbuf from 'gi://GdkPixbuf';
 import System from 'system';
 
 const PALETTE_CHARS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
-const STATE_NAMES = ['sleep', 'start', 'work', 'done'];
+const STATE_NAMES = ['sleep', 'start', 'work', 'wait', 'done'];
 
 const toolsDir = GLib.path_get_dirname(GLib.filename_from_uri(import.meta.url)[0]);
 const rootDir = GLib.path_get_dirname(toolsDir);
@@ -510,7 +510,7 @@ function cmdRemove(args) {
 function cmdSetState(args) {
     const [state, value] = args;
     if (!STATE_NAMES.includes(state) || !value || args.length !== 2)
-        fail('usage: set-state <sleep|start|work|done> <name[,name...]>');
+        fail('usage: set-state <sleep|start|work|wait|done> <name[,name...]>');
     const manifest = readManifest();
     const list = value.split(',').map(s => s.trim()).filter(Boolean);
     if (list.length === 0)
@@ -545,7 +545,7 @@ function usage() {
                              copies the PNG to clawd-animation/, adds the entry and checks
   remove <name>              removes the entry from the manifest (refused if a state uses it)
   set-state <state> <name[,name...]>
-                             state: sleep|start|work|done (only work takes a list)
+                             state: sleep|start|work|wait|done (only work takes a list)
   help                       this text`);
 }
 
